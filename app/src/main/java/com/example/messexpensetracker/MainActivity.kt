@@ -1,35 +1,34 @@
 package com.example.messexpensetracker
 
 import android.os.Bundle
+import java.util.Calendar
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.*
+import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
 
-import com.example.messexpensetracker.data.BudgetDataStore
-import com.example.messexpensetracker.data.DatabaseProvider
 import com.example.messexpensetracker.model.Expense
 import com.example.messexpensetracker.screens.AddExpenseScreen
-import com.example.messexpensetracker.screens.SettingsScreen
-import com.example.messexpensetracker.screens.StatisticsScreen
 import com.example.messexpensetracker.ui.theme.MessExpenseTrackerTheme
+import com.example.messexpensetracker.data.BudgetDataStore
+import com.example.messexpensetracker.data.DatabaseProvider
 
+@OptIn(ExperimentalMaterial3Api::class)
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -45,23 +44,20 @@ class MainActivity : ComponentActivity() {
             MessExpenseTrackerTheme {
 
                 val navController = rememberNavController()
+                val backStack by navController.currentBackStackEntryAsState()
+                val currentRoute = backStack?.destination?.route
 
                 var expenses by remember { mutableStateOf(listOf<Expense>()) }
-                var budget by remember { mutableStateOf(5000) }
-                var remaining by remember { mutableStateOf(5000) }
+                var remaining by remember { mutableStateOf(0) }
 
+                // Load expenses
                 LaunchedEffect(Unit) {
                     expenseDao.getAllExpenses().collect {
                         expenses = it
                     }
                 }
 
-                LaunchedEffect(Unit) {
-                    dataStore.budgetFlow.collect {
-                        budget = it
-                    }
-                }
-
+                // Load remaining balance
                 LaunchedEffect(Unit) {
                     dataStore.remainingFlow.collect {
                         remaining = it
@@ -70,26 +66,44 @@ class MainActivity : ComponentActivity() {
 
                 Scaffold(
 
+                    topBar = {
+                        TopAppBar(
+                            title = { Text("Mess Expense Tracker") }
+                        )
+                    },
+
+                    floatingActionButton = {
+
+                        if (currentRoute == "home") {
+
+                            FloatingActionButton(
+                                onClick = { navController.navigate("addExpense") }
+                            ) {
+                                Text("+")
+                            }
+                        }
+                    },
+
                     bottomBar = {
 
                         NavigationBar {
 
                             NavigationBarItem(
-                                selected = false,
+                                selected = currentRoute == "home",
                                 onClick = { navController.navigate("home") },
                                 icon = { Icon(Icons.Default.Home, null) },
                                 label = { Text("Home") }
                             )
 
                             NavigationBarItem(
-                                selected = false,
+                                selected = currentRoute == "stats",
                                 onClick = { navController.navigate("stats") },
                                 icon = { Icon(Icons.Default.BarChart, null) },
                                 label = { Text("Stats") }
                             )
 
                             NavigationBarItem(
-                                selected = false,
+                                selected = currentRoute == "settings",
                                 onClick = { navController.navigate("settings") },
                                 icon = { Icon(Icons.Default.Settings, null) },
                                 label = { Text("Settings") }
@@ -97,35 +111,21 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
-                ) { innerPadding ->
+                ) { padding ->
 
                     NavHost(
                         navController = navController,
                         startDestination = "home",
-                        modifier = Modifier.padding(innerPadding)
+                        modifier = Modifier.padding(padding)
                     ) {
 
                         composable("home") {
 
                             HomeScreen(
                                 expenses = expenses,
-                                budget = budget,
                                 remaining = remaining,
 
-                                onBudgetChange = {
-                                    budget = it
-                                    remaining = it
-
-                                    lifecycleScope.launch {
-                                        dataStore.saveBudget(it)
-                                    }
-                                },
-
-                                onAddExpenseClick = {
-                                    navController.navigate("addExpense")
-                                },
-
-                                onDeleteExpense = { expense ->
+                                onDelete = { expense ->
 
                                     lifecycleScope.launch {
                                         expenseDao.deleteExpense(expense)
@@ -185,79 +185,58 @@ class MainActivity : ComponentActivity() {
 @Composable
 fun HomeScreen(
     expenses: List<Expense>,
-    budget: Int,
     remaining: Int,
-    onBudgetChange: (Int) -> Unit,
-    onAddExpenseClick: () -> Unit,
-    onDeleteExpense: (Expense) -> Unit
+    onDelete: (Expense) -> Unit
 ) {
 
-    var budgetInput by remember { mutableStateOf(budget.toString()) }
+    val todayExpenses = expenses.filter {
+
+        val today = Calendar.getInstance()
+
+        val expenseCal = Calendar.getInstance()
+        expenseCal.timeInMillis = it.timestamp
+
+        today.get(Calendar.DAY_OF_YEAR) == expenseCal.get(Calendar.DAY_OF_YEAR) &&
+                today.get(Calendar.YEAR) == expenseCal.get(Calendar.YEAR)
+    }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
 
-        Text(
-            text = "Mess Expense Tracker",
-            style = MaterialTheme.typography.headlineMedium
-        )
-
-        Spacer(modifier = Modifier.height(20.dp))
-
         Card(
-            modifier = Modifier.fillMaxWidth(),
-            elevation = CardDefaults.cardElevation(6.dp)
+            modifier = Modifier
+                .size(200.dp)
+                .padding(16.dp),
+            shape = CircleShape
         ) {
 
-            Column(
-                modifier = Modifier.padding(16.dp)
+            Box(
+                modifier = Modifier.fillMaxSize(),
+                contentAlignment = Alignment.Center
             ) {
 
-                Text("Monthly Budget")
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
 
-                Spacer(modifier = Modifier.height(8.dp))
-
-                TextField(
-                    value = budgetInput,
-                    onValueChange = {
-                        budgetInput = it
-                        if (it.isNotEmpty()) {
-                            onBudgetChange(it.toInt())
-                        }
-                    },
-                    label = { Text("Enter Budget") }
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = "Remaining: ₹$remaining",
-                    style = MaterialTheme.typography.titleMedium
-                )
+                    Text("Remaining")
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("₹$remaining", style = MaterialTheme.typography.headlineLarge)
+                }
             }
         }
 
-        Spacer(modifier = Modifier.height(24.dp))
-
-        Text(
-            text = "Today's Expenses",
-            style = MaterialTheme.typography.titleMedium
-        )
-
-        Spacer(modifier = Modifier.height(8.dp))
-
         LazyColumn {
 
-            items(expenses, key = { it.id }) { expense ->
+            items(todayExpenses, key = { it.id }) { expense ->
 
                 val dismissState = rememberSwipeToDismissBoxState(
+
                     confirmValueChange = {
+
                         if (it == SwipeToDismissBoxValue.EndToStart) {
-                            onDeleteExpense(expense)
+                            onDelete(expense)
                         }
+
                         true
                     }
                 )
@@ -269,9 +248,10 @@ fun HomeScreen(
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(16.dp),
+                                .padding(end = 24.dp),
                             contentAlignment = Alignment.CenterEnd
                         ) {
+
                             Text(
                                 text = "Delete",
                                 color = MaterialTheme.colorScheme.error
@@ -283,8 +263,7 @@ fun HomeScreen(
                     Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 6.dp),
-                        elevation = CardDefaults.cardElevation(4.dp)
+                            .padding(8.dp)
                     ) {
 
                         Row(
@@ -296,35 +275,41 @@ fun HomeScreen(
 
                             Column {
 
-                                Text(
-                                    text = expense.meal,
-                                    style = MaterialTheme.typography.titleMedium
-                                )
-
-                                Text(
-                                    text = expense.dish,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.primary
-                                )
+                                Text(expense.meal)
+                                Text(expense.dish)
                             }
 
-                            Text(
-                                text = "₹${expense.price}",
-                                style = MaterialTheme.typography.titleMedium
-                            )
+                            Text("₹${expense.price}")
                         }
                     }
                 }
             }
         }
+    }
+}
 
-        Spacer(modifier = Modifier.height(20.dp))
+@Composable
+fun StatisticsScreen(expenses: List<Expense>) {
 
-        Button(
-            onClick = onAddExpenseClick,
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("+ Add Expense")
-        }
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+
+        Text("Statistics Coming Soon")
+    }
+}
+
+@Composable
+fun SettingsScreen() {
+
+    Column(
+        modifier = Modifier.fillMaxSize(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+
+        Text("Settings Coming Soon")
     }
 }

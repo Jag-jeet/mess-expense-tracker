@@ -9,9 +9,9 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AddExpenseScreen(onSave: (String, Int, String) -> Unit) {
 
-    var dish by remember { mutableStateOf("") }
-    var price by remember { mutableStateOf("") }
-    var meal by remember { mutableStateOf("Lunch") }
+    var dish by remember { mutableStateOf("Type the dish") }
+    var price by remember { mutableStateOf("Rs. ") }
+    var meal by remember { mutableStateOf("Breakfast/ Lunch/ Snacks/ Dinner") }
 
     Column(
         modifier = Modifier
