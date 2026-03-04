@@ -6,23 +6,29 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.BarChart
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.*
 import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.Alignment
-import androidx.navigation.compose.*
 import androidx.lifecycle.lifecycleScope
+import androidx.navigation.compose.*
 import kotlinx.coroutines.launch
 
-import com.example.messexpensetracker.model.Expense
-import com.example.messexpensetracker.screens.AddExpenseScreen
-import com.example.messexpensetracker.ui.theme.MessExpenseTrackerTheme
 import com.example.messexpensetracker.data.BudgetDataStore
 import com.example.messexpensetracker.data.DatabaseProvider
+import com.example.messexpensetracker.model.Expense
+import com.example.messexpensetracker.screens.AddExpenseScreen
+import com.example.messexpensetracker.screens.SettingsScreen
+import com.example.messexpensetracker.screens.StatisticsScreen
+import com.example.messexpensetracker.ui.theme.MessExpenseTrackerTheme
 
 class MainActivity : ComponentActivity() {
 
@@ -44,28 +50,54 @@ class MainActivity : ComponentActivity() {
                 var budget by remember { mutableStateOf(5000) }
                 var remaining by remember { mutableStateOf(5000) }
 
-                // Load expenses
                 LaunchedEffect(Unit) {
                     expenseDao.getAllExpenses().collect {
                         expenses = it
                     }
                 }
 
-                // Load saved budget
                 LaunchedEffect(Unit) {
                     dataStore.budgetFlow.collect {
                         budget = it
                     }
                 }
 
-                // Load remaining
                 LaunchedEffect(Unit) {
                     dataStore.remainingFlow.collect {
                         remaining = it
                     }
                 }
 
-                Scaffold { innerPadding ->
+                Scaffold(
+
+                    bottomBar = {
+
+                        NavigationBar {
+
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { navController.navigate("home") },
+                                icon = { Icon(Icons.Default.Home, null) },
+                                label = { Text("Home") }
+                            )
+
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { navController.navigate("stats") },
+                                icon = { Icon(Icons.Default.BarChart, null) },
+                                label = { Text("Stats") }
+                            )
+
+                            NavigationBarItem(
+                                selected = false,
+                                onClick = { navController.navigate("settings") },
+                                icon = { Icon(Icons.Default.Settings, null) },
+                                label = { Text("Settings") }
+                            )
+                        }
+                    }
+
+                ) { innerPadding ->
 
                     NavHost(
                         navController = navController,
@@ -81,7 +113,6 @@ class MainActivity : ComponentActivity() {
                                 remaining = remaining,
 
                                 onBudgetChange = {
-
                                     budget = it
                                     remaining = it
 
@@ -136,6 +167,14 @@ class MainActivity : ComponentActivity() {
                                 }
                             )
                         }
+
+                        composable("stats") {
+                            StatisticsScreen(expenses)
+                        }
+
+                        composable("settings") {
+                            SettingsScreen()
+                        }
                     }
                 }
             }
@@ -145,7 +184,6 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun HomeScreen(
-    modifier: Modifier = Modifier,
     expenses: List<Expense>,
     budget: Int,
     remaining: Int,
@@ -157,7 +195,7 @@ fun HomeScreen(
     var budgetInput by remember { mutableStateOf(budget.toString()) }
 
     Column(
-        modifier = modifier
+        modifier = Modifier
             .fillMaxSize()
             .padding(16.dp)
     ) {
