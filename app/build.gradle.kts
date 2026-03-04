@@ -80,5 +80,6 @@ dependencies {
     implementation("androidx.room:room-runtime:2.7.0")
     implementation("androidx.room:room-ktx:2.7.0")
     kapt("androidx.room:room-compiler:2.7.0")
+    implementation("androidx.compose.material:material:1.6.7")
 
 }

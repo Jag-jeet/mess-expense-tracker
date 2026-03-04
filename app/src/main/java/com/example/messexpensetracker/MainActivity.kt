@@ -7,9 +7,13 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.Alignment
 import androidx.navigation.compose.*
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
@@ -40,7 +44,7 @@ class MainActivity : ComponentActivity() {
                 var budget by remember { mutableStateOf(5000) }
                 var remaining by remember { mutableStateOf(5000) }
 
-                // Load expenses from Room
+                // Load expenses
                 LaunchedEffect(Unit) {
                     expenseDao.getAllExpenses().collect {
                         expenses = it
@@ -54,7 +58,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                // Load remaining balance
+                // Load remaining
                 LaunchedEffect(Unit) {
                     dataStore.remainingFlow.collect {
                         remaining = it
@@ -182,7 +186,6 @@ fun HomeScreen(
                     value = budgetInput,
                     onValueChange = {
                         budgetInput = it
-
                         if (it.isNotEmpty()) {
                             onBudgetChange(it.toInt())
                         }
@@ -192,7 +195,10 @@ fun HomeScreen(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                Text("Remaining: ₹$remaining")
+                Text(
+                    text = "Remaining: ₹$remaining",
+                    style = MaterialTheme.typography.titleMedium
+                )
             }
         }
 
@@ -207,38 +213,67 @@ fun HomeScreen(
 
         LazyColumn {
 
-            items(expenses) { expense ->
+            items(expenses, key = { it.id }) { expense ->
 
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 4.dp),
-                    elevation = CardDefaults.cardElevation(3.dp)
+                val dismissState = rememberSwipeToDismissBoxState(
+                    confirmValueChange = {
+                        if (it == SwipeToDismissBoxValue.EndToStart) {
+                            onDeleteExpense(expense)
+                        }
+                        true
+                    }
+                )
+
+                SwipeToDismissBox(
+                    state = dismissState,
+                    backgroundContent = {
+
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(16.dp),
+                            contentAlignment = Alignment.CenterEnd
+                        ) {
+                            Text(
+                                text = "Delete",
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                    }
                 ) {
 
-                    Row(
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                            .padding(vertical = 6.dp),
+                        elevation = CardDefaults.cardElevation(4.dp)
                     ) {
 
-                        Column {
-                            Text(expense.meal)
-                            Text(expense.dish)
-                        }
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
 
-                        Row {
+                            Column {
 
-                            Text("₹${expense.price}")
+                                Text(
+                                    text = expense.meal,
+                                    style = MaterialTheme.typography.titleMedium
+                                )
 
-                            Spacer(modifier = Modifier.width(10.dp))
-
-                            TextButton(
-                                onClick = { onDeleteExpense(expense) }
-                            ) {
-                                Text("Delete")
+                                Text(
+                                    text = expense.dish,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.primary
+                                )
                             }
+
+                            Text(
+                                text = "₹${expense.price}",
+                                style = MaterialTheme.typography.titleMedium
+                            )
                         }
                     }
                 }
